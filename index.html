@@ -934,8 +934,6 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     
     <script>
-        console.log("IMPORTANT: Run this app using localhost server, not file://");
-
         // WORD BANK DESIGN with Visually Mapped Emojis for "Picture of the Sound"
         const wordBank = {
             easy: [
@@ -1070,19 +1068,6 @@
         let modalTimeout = null;
         let countdownInterval = null;
         let audioCtx = null;
-
-        // Unlock audio on first user interaction
-        document.body.addEventListener("click", async () => {
-            try {
-                const ctx = getAudioContext();
-                if (ctx.state === "suspended") {
-                    await ctx.resume();
-                }
-            } catch (e) {
-                console.log("Audio unlock failed:", e);
-            }
-        }, { once: true });
-
         
         // Environment API key for Google Cloud TTS (Gemini Proxy)
         const apiKey = "AIzaSyAQ_CbK35B_sN_IAYSphmrGECtPTGC4UaY"; 
@@ -1125,24 +1110,7 @@
         function playWrongSound() { playSynthSound([220.00, 196.00], 0.45, "sawtooth"); }
         function playLevelUpSound() { playSynthSound([523.25, 523.25, 523.25, 783.99, 1046.50], 0.5, "sine"); }
 
-        
-
-        // Browser fallback speech synthesis
-        function fallbackSpeak(text) {
-            try {
-                window.speechSynthesis.cancel();
-                const utterance = new SpeechSynthesisUtterance(text);
-                utterance.lang = "en-IN";
-                utterance.rate = 0.85;
-                utterance.pitch = 1;
-                utterance.volume = 1;
-                speechSynthesis.speak(utterance);
-            } catch (e) {
-                console.log("Fallback speech failed:", e);
-            }
-        }
-
-// ================= PREMIUM GOOGLE CLOUD TTS INTEGRATION (GEMINI) ================= //
+        // ================= PREMIUM GOOGLE CLOUD TTS INTEGRATION (GEMINI) ================= //
         
         // Convert Base64 PCM16 data back into an audio/wav blob for playback
         function base64ToWavBlob(base64, sampleRate = 24000) {
@@ -1186,13 +1154,7 @@
             for (let i = 0; i < maxRetries; i++) {
                 try {
                     const response = await fetch(url, options);
-                    
-                    if (!response.ok) {
-                        const errorText = await response.text();
-                        console.error("Gemini API Error:", errorText);
-                        throw new Error(`HTTP error! status: ${response.status}`);
-                    }
-    
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
                     return await response.json();
                 } catch (error) {
                     if (i === maxRetries - 1) throw error;
@@ -1251,38 +1213,14 @@
             }
         }
 
-        
-        async function playAudioBlob(blob) {
-            try {
-                const ctx = getAudioContext();
-
-                if (ctx.state !== "running") {
-                    await ctx.resume();
-                }
-
-                const audioUrl = URL.createObjectURL(blob);
-                const audio = new Audio(audioUrl);
-
-                audio.preload = "auto";
-
-                audio.onended = () => {
-                    URL.revokeObjectURL(audioUrl);
-                    toggleBeeLoading(false);
-                };
-
-                audio.onerror = (err) => {
-                    console.error("Audio playback error:", err);
-                    toggleBeeLoading(false);
-                };
-
-                await audio.play();
-
-            } catch (err) {
-                console.error("Audio playback failed:", err);
-                toggleBeeLoading(false);
-            }
-        }
-;
+        function playAudioBlob(blob) {
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            audio.onplay = () => toggleBeeSpeakingState(true);
+            audio.onended = () => {
+                toggleBeeSpeakingState(false);
+                URL.revokeObjectURL(url); // Clean memory
+            };
             audio.play().catch(e => console.error("Audio playback blocked", e));
         }
 
@@ -1871,24 +1809,5 @@
             });
         }
     </script>
-
-<!--
-SETUP INSTRUCTIONS
-
-1. Get Gemini API Key:
-   https://aistudio.google.com/app/apikey
-
-2. Replace:
-   const apiKey = "PASTE_YOUR_GEMINI_API_KEY_HERE";
-
-3. Run with localhost server:
-   python -m http.server 8000
-
-4. Open:
-   http://localhost:8000
-
-DO NOT open directly using file://
--->
-
 </body>
 </html>
